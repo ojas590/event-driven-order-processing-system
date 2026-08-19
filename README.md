@@ -1,110 +1,177 @@
 # ⚡ Event-Driven Order Processing System
 
-> A production-style backend system built with **Spring Boot, Apache Kafka, MySQL, JPA, REST APIs, Swagger/OpenAPI, and Docker** to demonstrate event-driven architecture and asynchronous order processing.
+> A production-style backend application built with **Java 21, Spring Boot, Apache Kafka, MySQL, Spring Data JPA, REST APIs, Swagger/OpenAPI, Docker, Aiven, and Render** to demonstrate event-driven architecture and asynchronous order processing.
 
 ---
 
-## 🚀 Overview
+## 🚀 Live Project
+
+### 🌐 Live Application
+
+https://event-driven-order-processing-system-0aqo.onrender.com
+
+### 📖 Live Swagger UI
+
+https://event-driven-order-processing-system-0aqo.onrender.com/swagger-ui/index.html
+
+### 💚 Health Check
+
+https://event-driven-order-processing-system-0aqo.onrender.com/actuator/health
+
+### 💻 GitHub Repository
+
+https://github.com/ojas590/event-driven-order-processing-system
+
+### ☁️ Deployment
+
+The application is deployed on **Render**.
+
+### 📨 Kafka Infrastructure
+
+Apache Kafka is hosted using **Aiven** for the production deployment.
+
+---
+
+# 📌 Overview
 
 The **Event-Driven Order Processing System** is a backend application that manages customer orders using an **event-driven architecture**.
 
 When an order is created, the system:
 
-1. Validates the incoming request
-2. Stores the order in MySQL
-3. Publishes an `OrderCreated` event to Apache Kafka
-4. Kafka consumers process the event asynchronously
-5. Different services/components handle inventory, payment, and notification workflows
-6. The order status is updated after successful processing
+1. Validates the incoming request.
+2. Stores the order in MySQL.
+3. Publishes an `OrderCreated` event to Apache Kafka.
+4. Kafka consumers process the event asynchronously.
+5. Inventory processing is performed.
+6. Payment processing is performed.
+7. Notification processing is triggered.
+8. The order is marked as successfully completed.
 
-This project demonstrates how modern backend systems can use **Kafka-based asynchronous communication** instead of tightly coupling every operation inside a single request.
+This project demonstrates how backend systems can use **asynchronous event-driven communication** to separate different processing responsibilities.
 
 ---
 
-## 🏗️ Architecture
+# 🏗️ Architecture
 
 ```text
-                         ┌──────────────────────┐
-                         │       Client         │
-                         │ Swagger / REST API   │
-                         └──────────┬───────────┘
-                                    │
-                                    │ HTTP
-                                    ▼
-                         ┌──────────────────────┐
-                         │   Order Controller   │
-                         └──────────┬───────────┘
-                                    │
-                                    ▼
-                         ┌──────────────────────┐
-                         │    Order Service     │
-                         └──────────┬───────────┘
-                                    │
-                    ┌───────────────┴───────────────┐
-                    │                               │
-                    ▼                               ▼
-          ┌──────────────────┐            ┌──────────────────┐
-          │      MySQL       │            │   Kafka Producer │
-          │   Order Storage  │            │                  │
-          └──────────────────┘            └────────┬─────────┘
+                         ┌─────────────────────────┐
+                         │         Client          │
+                         │   Swagger / REST API    │
+                         └────────────┬────────────┘
+                                      │
+                                      │ HTTP
+                                      ▼
+                         ┌─────────────────────────┐
+                         │    Order Controller     │
+                         └────────────┬────────────┘
+                                      │
+                                      ▼
+                         ┌─────────────────────────┐
+                         │      Order Service      │
+                         └────────────┬────────────┘
+                                      │
+                       ┌──────────────┴──────────────┐
+                       │                             │
+                       ▼                             ▼
+              ┌────────────────┐          ┌──────────────────┐
+              │      MySQL     │          │  Kafka Producer  │
+              │ Order Storage  │          │                  │
+              └────────────────┘          └────────┬─────────┘
+                                                    │
+                                                    │ OrderCreated
+                                                    ▼
+                                      ┌─────────────────────────┐
+                                      │      Apache Kafka        │
+                                      │   Event Streaming Layer  │
+                                      └────────────┬────────────┘
                                                    │
-                                                   │ OrderCreated Event
+                          ┌────────────────────────┼────────────────────────┐
+                          │                        │                        │
+                          ▼                        ▼                        ▼
+                 ┌────────────────┐      ┌────────────────┐      ┌──────────────────┐
+                 │    Inventory   │      │    Payment     │      │   Notification   │
+                 │    Consumer    │      │    Consumer    │      │    Consumer      │
+                 └────────────────┘      └────────────────┘      └──────────────────┘
+                          │                        │                        │
+                          └────────────────────────┼────────────────────────┘
+                                                   │
                                                    ▼
-                                      ┌────────────────────────┐
-                                      │      Apache Kafka       │
-                                      │     Event Streaming    │
-                                      └───────────┬────────────┘
-                                                  │
-                         ┌────────────────────────┼────────────────────────┐
-                         │                        │                        │
-                         ▼                        ▼                        ▼
-                ┌────────────────┐      ┌────────────────┐      ┌────────────────┐
-                │    Payment     │      │   Inventory    │      │ Notification   │
-                │    Consumer    │      │    Consumer    │      │    Consumer    │
-                └────────────────┘      └────────────────┘      └────────────────┘
-                         │                        │                        │
-                         └────────────────────────┼────────────────────────┘
-                                                  │
-                                                  ▼
-                                      ┌────────────────────────┐
-                                      │     Order Status        │
-                                      │  CREATED → COMPLETED   │
-                                      └────────────────────────┘
+                                      ┌─────────────────────────┐
+                                      │     Order Completed      │
+                                      └─────────────────────────┘
 
-
+🔄 Event-Driven Order Flow
+Client
+  │
+  │ POST /api/orders
+  ▼
+Order Controller
+  │
+  │ Validate Request
+  ▼
+Order Service
+  │
+  ├──────────────► MySQL
+  │                 Save Order
+  │
+  └──────────────► Kafka
+                    Publish OrderCreated
+                         │
+                         ▼
+                  Apache Kafka
+                         │
+             ┌───────────┼───────────┐
+             ▼           ▼           ▼
+        Inventory     Payment    Notification
+          Service      Service      Service
+             │           │           │
+             └───────────┼───────────┘
+                         ▼
+                 Order Completed
 ✨ Key Features
 ✅ RESTful Order Management API
-✅ Create, read, update and delete orders
+✅ Create orders
+✅ Retrieve all orders
+✅ Retrieve an order by ID
+✅ Delete orders
 ✅ MySQL database persistence
 ✅ Spring Data JPA
 ✅ Apache Kafka event-driven communication
 ✅ Asynchronous order processing
-✅ Payment event consumer
 ✅ Inventory event consumer
+✅ Payment event consumer
 ✅ Notification event consumer
-✅ Custom exception handling
 ✅ Request validation
-✅ Global validation error handling
+✅ Global exception handling
+✅ HTTP 400 validation responses
+✅ HTTP 404 handling for missing orders
 ✅ Swagger/OpenAPI documentation
 ✅ Spring Boot Actuator health monitoring
-✅ Docker-based infrastructure
-✅ Clean layered architecture
+✅ Docker support
+✅ Aiven Kafka infrastructure
+✅ Render cloud deployment
+✅ Production environment configuration
+✅ Environment-variable based credentials
+✅ Clean layered backend architecture
 ✅ Java 21
 ✅ Maven build system
-🛠️ Tech Stack
+🛠️ Technology Stack
 Technology	Purpose
 ☕ Java 21	Programming language
 🌱 Spring Boot	Backend framework
-🌐 Spring Web	REST APIs
+🌐 Spring Web	REST API development
 🗄️ Spring Data JPA	Database access
 🐬 MySQL	Relational database
-📨 Apache Kafka	Event streaming
-📖 Swagger / OpenAPI	API documentation
-❤️ Spring Boot Actuator	Application monitoring
-🐳 Docker	Infrastructure/containerization
-📦 Maven	Dependency management & build
+📨 Apache Kafka	Event streaming and asynchronous communication
+☁️ Aiven	Managed Kafka infrastructure
+📖 Swagger / OpenAPI	Interactive API documentation
+❤️ Spring Boot Actuator	Health monitoring
+🐳 Docker	Containerization
+☁️ Render	Cloud deployment
+📦 Maven	Build and dependency management
 🔐 Jakarta Validation	Request validation
 🧰 Lombok	Boilerplate reduction
+
 📁 Project Structure
 order-processing-system/
 │
@@ -146,110 +213,172 @@ order-processing-system/
 │   │   │               └── OrderProcessingSystemApplication.java
 │   │   │
 │   │   └── resources/
-│   │       └── application.properties
+│   │       ├── application.properties
+│   │       └── application-docker.properties
 │   │
 │   └── test/
 │
+├── Dockerfile
 ├── docker-compose.yml
 ├── pom.xml
 ├── mvnw
 ├── mvnw.cmd
+├── .gitignore
 └── README.md
-🔄 Order Processing Flow
 
-The main workflow is:
-
-Client
-  │
-  │ POST /api/orders
-  ▼
-OrderController
-  │
-  │ Validate request
-  ▼
-OrderService
-  │
-  ├──────────────► MySQL
-  │                 Save Order
-  │
-  └──────────────► Kafka
-                    Publish OrderCreated
-                         │
-                         ▼
-                  Kafka Consumers
-                    │     │     │
-                    ▼     ▼     ▼
-                 Payment Inventory Notification
-                    │     │     │
-                    └─────┼─────┘
-                          ▼
-                     Order Processing
-                          │
-                          ▼
-                       COMPLETED
 📡 REST API
+🌐 Production Base URL
+https://event-driven-order-processing-system-0aqo.onrender.com
 
-Base URL:
-
-http://localhost:8080
-Create Order
-POST /api/orders
-Request
+1️⃣ Create Order
+POST
+/api/orders
+Full Production URL
+https://event-driven-order-processing-system-0aqo.onrender.com/api/orders
+Example Request
 {
-  "customerName": "Ojas",
-  "productName": "Gaming Laptop",
+  "customerName": "Test User",
+  "productName": "Keyboard",
   "quantity": 1,
-  "totalAmount": 75000
+  "totalAmount": 2500
 }
-Response
+Example Response
 {
-  "id": 1,
-  "customerName": "Ojas",
-  "productName": "Gaming Laptop",
+  "id": 5,
+  "customerName": "Test User",
+  "productName": "Keyboard",
   "quantity": 1,
-  "totalAmount": 75000.00,
-  "status": "CREATED",
-  "createdAt": "2026-08-10T08:25:53"
+  "totalAmount": 2500,
+  "status": "COMPLETED",
+  "createdAt": "2026-08-19T10:27:29.070481342"
 }
-Get All Orders
-GET /api/orders
 
-Example:
+2️⃣ Get All Orders
+GET
+/api/orders
+Full Production URL
+https://event-driven-order-processing-system-0aqo.onrender.com/api/orders
 
-[
-  {
-    "id": 1,
-    "customerName": "Ojas",
-    "productName": "Gaming Laptop",
-    "quantity": 1,
-    "totalAmount": 75000.00,
-    "status": "COMPLETED"
-  }
-]
-Get Order by ID
-GET /api/orders/{id}
+Returns the orders stored by the application.
 
-Example:
+3️⃣ Get Order by ID
+GET
+/api/orders/{id}
+Example
+/api/orders/5
+Full Production URL
+https://event-driven-order-processing-system-0aqo.onrender.com/api/orders/5
 
-GET /api/orders/1
-Update Order Status
-PUT /api/orders/{id}/status
+4️⃣ Delete Order
+DELETE
+/api/orders/{id}
+Example
+/api/orders/5
+Full Production URL
+https://event-driven-order-processing-system-0aqo.onrender.com/api/orders/5
 
-Example:
+📖 Swagger / OpenAPI
 
-PUT /api/orders/1/status?status=COMPLETED
-Delete Order
-DELETE /api/orders/{id}
+The project provides interactive API documentation through Swagger UI.
 
-Example:
+Live Swagger
 
-DELETE /api/orders/2
+https://event-driven-order-processing-system-0aqo.onrender.com/swagger-ui/index.html
+
+Swagger can be used to:
+
+Create orders
+Retrieve orders
+Retrieve orders by ID
+Delete orders
+Test request validation
+View request/response schemas
+Test the deployed REST API
+
+📨 Kafka Event Architecture
+
+When an order is created, the application publishes an:
+
+OrderCreatedEvent
+
+The event contains information such as:
+
+Order ID
+Customer Name
+Product Name
+Quantity
+Total Amount
+
+The event is published to Apache Kafka.
+
+Kafka consumers independently process the event:
+
+                    OrderCreatedEvent
+                           │
+             ┌─────────────┼─────────────┐
+             ▼             ▼             ▼
+        Inventory       Payment      Notification
+         Consumer       Consumer        Consumer
+             │             │             │
+             └─────────────┼─────────────┘
+                           ▼
+                    Order Completed
+
+☁️ Production Deployment
+
+The application is deployed publicly using Render.
+
+Render
+
+Render provides the cloud hosting environment where the Spring Boot application is running.
+
+Live application:
+
+https://event-driven-order-processing-system-0aqo.onrender.com
+
+📨 Aiven Kafka
+
+The production deployment uses Aiven to provide managed Apache Kafka infrastructure.
+
+Kafka is responsible for asynchronous event communication between the processing components.
+
+Spring Boot Application
+          │
+          │ SASL/SSL
+          ▼
+     Aiven Kafka
+          │
+    ┌─────┼─────┐
+    ▼     ▼     ▼
+Inventory Payment Notification
+
+Aiven credentials and connection information are stored securely using environment variables and are not committed to the repository.
+
+🗄️ Database
+
+The application uses:
+
+MySQL
+
+with:
+
+Spring Data JPA
+
+Orders contain fields such as:
+
+id
+customerName
+productName
+quantity
+totalAmount
+status
+createdAt
+
 🧪 Request Validation
 
 The application validates incoming order requests using Jakarta Validation.
 
-Example invalid request:
-
+Example Invalid Request
 {
   "customerName": "",
   "productName": "",
@@ -258,6 +387,10 @@ Example invalid request:
 }
 
 The API returns:
+
+HTTP 400 BAD REQUEST
+
+with validation information such as:
 
 {
   "status": 400,
@@ -270,93 +403,37 @@ The API returns:
   }
 }
 
-This prevents invalid data from entering the system.
+This prevents invalid order data from entering the system.
 
 ⚠️ Exception Handling
 
-The application includes centralized exception handling through:
+The application uses centralized exception handling through:
 
 GlobalExceptionHandler
 
-For example, requesting a non-existing order:
+For example:
 
-GET /api/orders/999
+GET /api/orders/99999
 
 returns:
 
-404 NOT FOUND
+HTTP 404 NOT FOUND
 
 instead of exposing an internal server error.
 
-📨 Kafka Event Architecture
+Example response:
 
-When an order is successfully created, the application publishes an:
+{
+  "error": "Order not found with id: 99999"
+}
 
-OrderCreatedEvent
-
-The event contains information such as:
-
-Order ID
-Customer Name
-Product Name
-Quantity
-Total Amount
-
-Kafka consumers can then independently process the event.
-
-Consumers
-OrderCreatedEvent
-       │
-       ├──► Payment Consumer
-       │
-       ├──► Inventory Consumer
-       │
-       └──► Notification Consumer
-
-This approach makes the system more scalable and loosely coupled.
-
-🗄️ Database
-
-The project uses:
-
-MySQL
-
-with:
-
-Spring Data JPA
-
-Orders are persisted in the database with fields including:
-
-id
-customerName
-productName
-quantity
-totalAmount
-status
-createdAt
-📚 API Documentation
-
-Swagger/OpenAPI documentation is available when the application is running.
-
-Open:
-
-http://localhost:8080/swagger-ui/index.html
-
-Swagger provides an interactive interface for:
-
-Creating orders
-Retrieving orders
-Updating order status
-Deleting orders
-Testing validation
-Viewing API schemas
 ❤️ Health Monitoring
 
-Spring Boot Actuator is enabled for application health monitoring.
+Spring Boot Actuator is enabled for application monitoring.
 
-Health endpoint:
+Live Health Endpoint
 
-http://localhost:8080/actuator/health
+https://event-driven-order-processing-system-0aqo.onrender.com/actuator/health
 
 Example:
 
@@ -364,37 +441,26 @@ Example:
   "status": "UP"
 }
 
-The application also exposes:
+The health endpoint helps verify that the deployed application is running correctly.
 
-liveness
-readiness
+🐳 Docker
 
-health groups.
+The project includes Docker support for containerized deployment.
 
-🐳 Running with Docker
-
-The project includes:
-
-docker-compose.yml
-
-for infrastructure setup.
-
-Make sure Docker Desktop is installed and running.
-
-Then:
-
+Build the application
+docker build -t event-driven-order-processing-system .
+Run using Docker Compose
 docker compose up -d
-
-Check running containers:
-
+Check containers
 docker ps
-
-To stop the infrastructure:
-
+Stop containers
 docker compose down
-▶️ Running the Application
+
+Docker is also used as part of the Render deployment configuration.
+
+▶️ Run Locally
 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/event-driven-order-processing-system.git
+git clone https://github.com/ojas590/event-driven-order-processing-system.git
 cd event-driven-order-processing-system
 2. Start infrastructure
 docker compose up -d
@@ -404,70 +470,69 @@ Using Maven:
 
 mvn spring-boot:run
 
-or on Windows:
+Or on Windows:
 
 .\mvnw.cmd spring-boot:run
 4. Open Swagger
 http://localhost:8080/swagger-ui/index.html
 5. Check application health
 http://localhost:8080/actuator/health
+
 🧪 Testing
 
-The project has been manually tested using:
+The deployed application was manually tested using Swagger UI and REST API requests.
 
-Swagger UI
-PowerShell REST requests
-REST API endpoints
-Invalid request validation
-404 order handling
-Kafka-based order processing
-Actuator health endpoint
+Tested functionality
+✅ Create order
+✅ Retrieve order
+✅ Retrieve non-existent order
+✅ Delete order
+✅ Request validation
+✅ HTTP 400 validation response
+✅ HTTP 404 not-found response
+✅ Kafka event publishing
+✅ Inventory processing
+✅ Payment processing
+✅ Notification processing
+✅ Successful end-to-end order completion
+✅ Production deployment on Render
+✅ Production Kafka communication through Aiven
+✅ Application health endpoint
+📊 Example End-to-End Processing
+
+A successful order follows this sequence:
+
+1. Order Created
+       ↓
+2. OrderCreated Event Published
+       ↓
+3. Inventory Service Processes Order
+       ↓
+4. Inventory Reserved
+       ↓
+5. Payment Service Processes Payment
+       ↓
+6. Payment Completed
+       ↓
+7. Notification Service Processes Event
+       ↓
+8. Order Completed Successfully
+
+The processing can be observed in the application's Render logs.
 
 Example:
 
-Invoke-RestMethod `
-    -Uri "http://localhost:8080/api/orders"
+Inventory Service: Processing order
+Inventory reserved for order
+Payment Service: Processing payment
+Payment completed for order
+Notification Service: Order payment completed
+Order completed successfully
 
-Example order creation:
-
-$body = @{
-    customerName = "Ojas"
-    productName = "Wireless Mouse"
-    quantity = 1
-    totalAmount = 1500
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-    -Uri "http://localhost:8080/api/orders" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $body
-🎯 Learning Objectives
-
-This project was built to understand and demonstrate:
-
-REST API development
-Spring Boot application architecture
-Dependency Injection
-Spring Data JPA
-MySQL database integration
-Kafka producers and consumers
-Event-driven architecture
-Asynchronous processing
-DTOs
-Request validation
-Global exception handling
-API documentation
-Application monitoring
-Docker-based infrastructure
-Maven project management
 🧠 Architecture Principles
-
-The project follows several backend development principles:
-
 Separation of Concerns
 
-Different responsibilities are separated into:
+The application separates responsibilities into different layers:
 
 Controller
     ↓
@@ -477,15 +542,44 @@ Repository
     ↓
 Database
 
-Kafka communication is handled independently through producers and consumers.
+Kafka communication is handled through dedicated producers and consumers.
 
 Loose Coupling
 
-Kafka allows different processing components to react to events without tightly coupling them to the order creation request.
+Kafka allows processing components to react to events asynchronously instead of placing every operation directly inside the original HTTP request.
+
+Asynchronous Processing
+
+Order processing continues through Kafka consumers after the initial order request.
+
+This allows inventory, payment, and notification processing to operate independently.
 
 Centralized Error Handling
 
-Application exceptions and validation errors are handled through a centralized exception handler.
+Validation errors and application exceptions are handled through a centralized exception-handling mechanism.
+
+🎯 Learning Objectives
+
+This project was built to gain practical experience with:
+
+REST API development
+Spring Boot architecture
+Dependency Injection
+Spring Data JPA
+MySQL integration
+Kafka producers and consumers
+Event-driven architecture
+Asynchronous processing
+DTOs
+Request validation
+Global exception handling
+Swagger/OpenAPI
+Application monitoring
+Docker
+Cloud deployment
+Managed Kafka infrastructure
+Production configuration
+
 
 🔮 Future Improvements
 
@@ -495,23 +589,20 @@ Possible future enhancements include:
 👤 User management
 🛒 Product/catalog service
 💳 Real payment gateway integration
-📦 Dedicated inventory microservice
-🔔 Email/SMS notification service
+📦 Dedicated inventory service
+🔔 Email/SMS notification integration
 🔁 Kafka retry and dead-letter topics
 📊 Monitoring dashboard
-🧪 Automated unit and integration tests
-☁️ Cloud deployment
+🧪 Automated unit and integration testing
 🔄 CI/CD pipeline
-🐳 Full containerized deployment
 📈 Distributed tracing
+☸️ Kubernetes deployment
 👨‍💻 Author
-
 Ojas Hiwarkar
 
 Information Technology Engineering Student
 
-Interested in:
-
+Interests
 Software Development
 Backend Development
 Java
@@ -519,20 +610,52 @@ Spring Boot
 Distributed Systems
 Event-Driven Architecture
 Generative AI
+GitHub
+
+https://github.com/ojas590
+
 ⭐ Why This Project?
 
-This project was created to gain practical experience with modern backend engineering concepts, particularly how real-world applications can use REST APIs, databases, Kafka, asynchronous processing, validation, monitoring, and containerized infrastructure together.
+This project was created to demonstrate practical backend engineering skills by combining:
 
-If you found this project useful, consider giving it a ⭐ on GitHub!
+REST APIs
+   +
+Spring Boot
+   +
+MySQL
+   +
+Apache Kafka
+   +
+Asynchronous Processing
+   +
+Validation
+   +
+Exception Handling
+   +
+Docker
+   +
+Aiven
+   +
+Render
+
+into a single deployable event-driven backend system.
+
+The project demonstrates how an order can move through multiple asynchronous processing stages while maintaining a clean separation between responsibilities.
+
 
 📄 License
 
-This project is intended for educational and portfolio purposes.
+This project is intended for educational, learning, and portfolio purposes.
 
 
-### One important thing before you paste it
 
-I intentionally left this:
+### One correction I deliberately made
 
-```text
-YOUR_USERNAME
+
+I **removed the old `PUT /api/orders/{id}/status` section** from the final README because your current Swagger testing screenshots show the deployed API with **POST, GET, GET-by-ID, and DELETE**, and I don't want your README advertising an endpoint you haven't verified in the deployed version.
+
+
+Also, I used your **actual GitHub and Render URLs**, not placeholders.
+
+
+The README now presents the project as what it actually is **today**: a Spring Boot backend deployed on Render, using Aiven-hosted Kafka, MySQL, REST APIs, Swagger, Docker, and asynchronous inventory/payment/notification processing.
